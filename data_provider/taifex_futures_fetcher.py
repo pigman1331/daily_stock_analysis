@@ -115,8 +115,9 @@ def get_tw_futures_quotes(timeout: int = 15) -> List[Dict[str, Any]]:
             )
             if not row:
                 continue
-            trade_date = str(row.get("Date", trade_date))
-            item = _build_item(row, f"{contract}F{suffix}", f"{label}近月{near[-2:]}月({session_label})")
+            trade_date = str(row.get("Date", trade_date)).strip()
+            date_tag = f" {trade_date[4:6]}/{trade_date[6:8]}" if len(trade_date) == 8 else ""
+            item = _build_item(row, f"{contract}F{suffix}", f"{label}近月{near[-2:]}月({session_label}{date_tag})")
             if item:
                 item["trade_date"] = trade_date
                 results.append(item)
