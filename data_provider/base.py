@@ -3599,11 +3599,25 @@ class DataFetcherManager:
                 data = fetcher.get_main_indices(region=region)
                 if data:
                     logger.info(f"[{fetcher.name}] fetched index quotes")
+                    if region == "tw":
+                        data = list(data) + self._get_tw_futures_quotes()
                     return data
             except Exception as e:
                 logger.warning(f"[{fetcher.name}] failed to fetch index quotes: {e}")
                 continue
+        if region == "tw":
+            return self._get_tw_futures_quotes()
         return []
+
+    @staticmethod
+    def _get_tw_futures_quotes() -> List[Dict[str, Any]]:
+        """台指期/小台指近月日盘与夜盘行情（TAIFEX OpenAPI，fail-open）。"""
+        try:
+            from data_provider.taifex_futures_fetcher import get_tw_futures_quotes
+            return get_tw_futures_quotes()
+        except Exception as e:
+            logger.warning(f"[TAIFEX] futures quotes unavailable: {e}")
+            return []
 
     def get_market_stats(
         self, *, purpose: str = "unspecified", include_provider: bool = False, allow_cache: bool = True,

@@ -98,10 +98,11 @@ TW_PROFILE = MarketProfile(
     mood_index_code="TWII",
     news_queries=[
         "台股 加權指數 櫃買指數 盤後",
+        "台指期 夜盤 期貨",
         "Taiwan stock market TAIEX TPEx",
         "台股 半導體 台積電 市場新聞",
     ],
-    prompt_index_hint="分析台湾加权指数、柜买指数走势；缺失指数时说明覆盖范围，不推断未提供的行情",
+    prompt_index_hint="分析台湾加权指数、柜买指数与台指期（TXF/MTXF 近月日盘、夜盘）走势，比较期货与现货的价差（正/逆价差）和夜盘对次日开盘的指引；缺失数据时说明覆盖范围，不推断未提供的行情",
     has_market_stats=False,
     has_sector_rankings=False,
 )
