@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Any, Dict, List, Optional
 
 import requests
@@ -82,7 +83,18 @@ def _build_item(row: Dict[str, Any], code: str, name: str) -> Optional[Dict[str,
 def get_tw_futures_quotes(timeout: int = 15) -> List[Dict[str, Any]]:
     """Return 台指期 / 小台指 near-month day + night session quotes (fail-open)."""
     try:
-        resp = requests.get(_URL, headers={"User-Agent": _UA, "Accept": "application/json"}, timeout=timeout)
+        # Cache-busting: the OpenAPI CDN has been observed serving stale trading days.
+        resp = requests.get(
+            _URL,
+            params={"_": int(time.time())},
+            headers={
+                "User-Agent": _UA,
+                "Accept": "application/json",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+            },
+            timeout=timeout,
+        )
         resp.raise_for_status()
         rows = resp.json()
     except Exception as exc:  # network / JSON / HTTP errors
