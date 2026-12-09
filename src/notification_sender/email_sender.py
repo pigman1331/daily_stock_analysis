@@ -13,6 +13,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.image import MIMEImage
 from email.header import Header
 from email.utils import formataddr
+import os
 import smtplib
 
 from data_provider.base import normalize_stock_code
@@ -22,6 +23,39 @@ from src.services.email_card_renderer import render_email_card_html
 
 
 logger = logging.getLogger(__name__)
+
+# Post-fixes for common OpenCC mis-picks in stock-report wording.
+_TW_FIXES = (("覆盤", "復盤"), ("臺", "台"))
+
+_zh_converter = None
+_zh_converter_loaded = False
+
+
+def _to_traditional(text: Optional[str]) -> Optional[str]:
+    """Convert Simplified Chinese to Taiwan Traditional when REPORT_CHINESE_VARIANT=tw.
+
+    Fail-open: returns the original text if the variant is not set or OpenCC is unavailable.
+    """
+    global _zh_converter, _zh_converter_loaded
+    if not text or os.getenv("REPORT_CHINESE_VARIANT", "").strip().lower() not in {"tw", "zh-tw", "zh_tw", "hant"}:
+        return text
+    if not _zh_converter_loaded:
+        _zh_converter_loaded = True
+        try:
+            from opencc import OpenCC
+            _zh_converter = OpenCC("s2twp")
+        except Exception as exc:
+            logger.warning("OpenCC unavailable, keeping Simplified Chinese: %s", exc)
+    if _zh_converter is None:
+        return text
+    try:
+        converted = _zh_converter.convert(text)
+        for src, dst in _TW_FIXES:
+            converted = converted.replace(src, dst)
+        return converted
+    except Exception as exc:
+        logger.warning("Traditional Chinese conversion failed: %s", exc)
+        return text
 
 
 # SMTP 服务器配置（自动识别）
@@ -112,7 +146,7 @@ class EmailSender:
 
     def _format_sender_address(self, sender: str) -> str:
         """Encode display name safely so non-ASCII sender names work across SMTP providers."""
-        sender_name = self._email_config.get('sender_name') or '股票分析助手'
+        sender_name = _to_traditional(self._email_config.get('sender_name') or '股票分析助手')
         return formataddr((str(Header(str(sender_name), 'utf-8')), sender))
 
     @staticmethod
@@ -181,6 +215,10 @@ class EmailSender:
             if not html_content:
                 html_content = markdown_to_html_document(sanitized_content)
             
+            subject = _to_traditional(subject)
+            sanitized_content = _to_traditional(sanitized_content)
+            html_content = _to_traditional(html_content)
+
             # 构建邮件
             msg = MIMEMultipart('alternative')
             msg['Subject'] = Header(subject, 'utf-8')
